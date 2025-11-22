@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_GestaoConsultas"
+                  targetNamespace="http://example.com/bpmn/gestao_consultas">
+
+  <bpmn:documentation>
+    Processo de gestão de consultas da Clínica Vida+.
+    Documento de referência: file:///mnt/data/PROJETO_INTEGRADO_INOVACAO_ADS_2025.2.pdf
+  </bpmn:documentation>
+
+  <!-- Process -->
+  <bpmn:process id="Process_GestaoConsultas" name="Gestão de Consultas - Clínica Vida+" isExecutable="true">
+
+    <!-- Start events -->
+    <bpmn:startEvent id="Start_Secretaria" name="Solicitação (Secretária)">
+      <bpmn:outgoing>flow_start_to_choice</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:startEvent id="Start_Medico" name="Solicitação (Médico)">
+      <bpmn:outgoing>flow_medico_to_choice</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- Secretária: decidir tipo de solicitação -->
+    <bpmn:userTask id="Task_DecidirSolicitacao" name="Receber e identificar solicitação (cadastrar/agendar/confirmar/cancelar)">
+      <bpmn:incoming>flow_start_to_choice</bpmn:incoming>
+      <bpmn:outgoing>flow_choice_to_gatewayTipo</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Exclusive gateway to choose action -->
+    <bpmn:exclusiveGateway id="Gateway_TipoAcao" name="Tipo de ação?">
+      <bpmn:incoming>flow_choice_to_gatewayTipo</bpmn:incoming>
+      <!-- outgoing to cadastrar -->
+      <bpmn:outgoing>flow_gateway_to_cadastrar</bpmn:outgoing>
+      <!-- outgoing to agendar -->
+      <bpmn:outgoing>flow_gateway_to_verificaCadastro_agendar</bpmn:outgoing>
+      <!-- outgoing to confirmar -->
+      <bpmn:outgoing>flow_gateway_to_verificaCadastro_confirmar</bpmn:outgoing>
+      <!-- outgoing to cancelar -->
+      <bpmn:outgoing>flow_gateway_to_cancelar</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Cadastrar paciente -->
+    <bpmn:userTask id="Task_CadastrarPaciente" name="Cadastrar paciente">
+      <bpmn:incoming>flow_gateway_to_cadastrar</bpmn:incoming>
+      <bpmn:outgoing>flow_cadastrar_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="flow_cadastrar_to_end" sourceRef="Task_CadastrarPaciente" targetRef="End_Case_Secretaria" />
+
+    <!-- Verificar cadastro (pré-agendamento) -->
+    <bpmn:userTask id="Task_VerificarCadastro_Agendar" name="Verificar se paciente está cadastrado (pré-agendamento)">
+      <bpmn:incoming>flow_gateway_to_verificaCadastro_agendar</bpmn:incoming>
+      <bpmn:outgoing>flow_verificaCadastro_to_gatewayCadastro_agendar</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Cadastrado_Agendar" name="Paciente cadastrado? (agendamento)">
+      <bpmn:incoming>flow_verificaCadastro_to_gatewayCadastro_agendar</bpmn:incoming>
+      <bpmn:outgoing>flow_cadastrado_true_to_agendar</bpmn:outgoing>
+      <bpmn:outgoing>flow_cadastrado_false_to_cadastrar_then_agendar</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_AgendarConsulta" name="Agendar consulta">
+      <bpmn:incoming>flow_cadastrado_true_to_agendar</bpmn:incoming>
+      <bpmn:incoming>flow_after_cadastrar_to_agendar</bpmn:incoming>
+      <bpmn:outgoing>flow_agendar_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="flow_agendar_to_end" sourceRef="Task_AgendarConsulta" targetRef="End_Case_Secretaria" />
+
+    <!-- Verificar cadastro (pré-confirmação) -->
+    <bpmn:userTask id="Task_VerificarCadastro_Confirmar" name="Verificar se paciente está cadastrado (pré-confirmação)">
+      <bpmn:incoming>flow_gateway_to_verificaCadastro_confirmar</bpmn:incoming>
+      <bpmn:outgoing>flow_verificaCadastro_to_gatewayCadastro_confirmar</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Cadastrado_Confirmar" name="Paciente cadastrado? (confirmação)">
+      <bpmn:incoming>flow_verificaCadastro_to_gatewayCadastro_confirmar</bpmn:incoming>
+      <bpmn:outgoing>flow_cadastrado_true_to_confirmar</bpmn:outgoing>
+      <bpmn:outgoing>flow_cadastrado_false_to_cadastrar_then_confirmar</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_ConfirmarConsulta" name="Confirmar consulta">
+      <bpmn:incoming>flow_cadastrado_true_to_confirmar</bpmn:incoming>
+      <bpmn:incoming>flow_after_cadastrar_to_confirmar</bpmn:incoming>
+      <bpmn:outgoing>flow_confirmar_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="flow_confirmar_to_end" sourceRef="Task_ConfirmarConsulta" targetRef="End_Case_Secretaria" />
+
+    <!-- Cancelar consulta (Secretária ou Médico) -->
+    <bpmn:userTask id="Task_CancelarConsulta_Secretaria" name="Cancelar consulta (Secretária)">
+      <bpmn:incoming>flow_gateway_to_cancelar</bpmn:incoming>
+      <bpmn:outgoing>flow_cancelarSecretaria_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="flow_cancelarSecretaria_to_end" sourceRef="Task_CancelarConsulta_Secretaria" targetRef="End_Case_Secretaria" />
+
+    <!-- Fluxos para quando paciente não estiver cadastrado: cadastrar então seguir -->
+    <bpmn:sequenceFlow id="flow_cadastrado_false_to_cadastrar_then_agendar" sourceRef="Gateway_Cadastrado_Agendar" targetRef="Task_CadastrarPaciente"/>
+
+    <bpmn:sequenceFlow id="flow_after_cadastrar_to_agendar" sourceRef="Task_CadastrarPaciente" targetRef="Task_AgendarConsulta"/>
+
+    <bpmn:sequenceFlow id="flow_cadastrado_false_to_cadastrar_then_confirmar" sourceRef="Gateway_Cadastrado_Confirmar" targetRef="Task_CadastrarPaciente"/>
+
+    <bpmn:sequenceFlow id="flow_after_cadastrar_to_confirmar" sourceRef="Task_CadastrarPaciente" targetRef="Task_ConfirmarConsulta"/>
+
+    <!-- Médico: cancelar consulta -->
+    <bpmn:userTask id="Task_CancelarConsulta_Medico" name="Cancelar consulta (Médico)">
+      <bpmn:incoming>flow_medico_to_cancelar</bpmn:incoming>
+      <bpmn:outgoing>flow_cancelarMedico_to_end</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="flow_cancelarMedico_to_end" sourceRef="Task_CancelarConsulta_Medico" targetRef="End_Case_Medico" />
+
+    <!-- Médico: gerar receita -->
+    <bpmn:userTask id="Task_GerarReceita" name="Gerar receita (Médico)">
+      <bpmn:incoming>flow_medico_to_gerarReceita</bpmn:incoming>
+      <bpmn:outgoing>flow_gerarReceita_to_imprimir</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Service_ImprimirReceita" name="Imprimir receita (Sistema)">
+      <bpmn:incoming>flow_gerarReceita_to_imprimir</bpmn:incoming>
+      <bpmn:outgoing>flow_imprimir_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="flow_imprimir_to_end" sourceRef="Service_ImprimirReceita" targetRef="End_Case_Medico" />
+
+    <!-- End events for lanes -->
+    <bpmn:endEvent id="End_Case_Secretaria" name="Fim (Secretária)">
+      <bpmn:incoming>flow_cadastrar_to_end</bpmn:incoming>
+      <bpmn:incoming>flow_agendar_to_end</bpmn:incoming>
+      <bpmn:incoming>flow_confirmar_to_end</bpmn:incoming>
+      <bpmn:incoming>flow_cancelarSecretaria_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="End_Case_Medico" name="Fim (Médico)">
+      <bpmn:incoming>flow_cancelarMedico_to_end</bpmn:incoming>
+      <bpmn:incoming>flow_imprimir_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence flows connecting starts and choices -->
+    <bpmn:sequenceFlow id="flow_start_to_choice" sourceRef="Start_Secretaria" targetRef="Task_DecidirSolicitacao" />
+    <bpmn:sequenceFlow id="flow_choice_to_gatewayTipo" sourceRef="Task_DecidirSolicitacao" targetRef="Gateway_TipoAcao" />
+
+    <!-- flows from gateway to specific actions -->
+    <bpmn:sequenceFlow id="flow_gateway_to_cadastrar" sourceRef="Gateway_TipoAcao" targetRef="Task_CadastrarPaciente" />
+    <bpmn:sequenceFlow id="flow_gateway_to_verificaCadastro_agendar" sourceRef="Gateway_TipoAcao" targetRef="Task_VerificarCadastro_Agendar" />
+    <bpmn:sequenceFlow id="flow_gateway_to_verificaCadastro_confirmar" sourceRef="Gateway_TipoAcao" targetRef="Task_VerificarCadastro_Confirmar" />
+    <bpmn:sequenceFlow id="flow_gateway_to_cancelar" sourceRef="Gateway_TipoAcao" targetRef="Task_CancelarConsulta_Secretaria" />
+
+    <!-- flows for verificacao cadastro agendar -->
+    <bpmn:sequenceFlow id="flow_verificaCadastro_to_gatewayCadastro_agendar" sourceRef="Task_VerificarCadastro_Agendar" targetRef="Gateway_Cadastrado_Agendar" />
+    <bpmn:sequenceFlow id="flow_cadastrado_true_to_agendar" sourceRef="Gateway_Cadastrado_Agendar" targetRef="Task_AgendarConsulta" />
+
+    <!-- flows for verificacao cadastro confirmar -->
+    <bpmn:sequenceFlow id="flow_verificaCadastro_to_gatewayCadastro_confirmar" sourceRef="Task_VerificarCadastro_Confirmar" targetRef="Gateway_Cadastrado_Confirmar" />
+    <bpmn:sequenceFlow id="flow_cadastrado_true_to_confirmar" sourceRef="Gateway_Cadastrado_Confirmar" targetRef="Task_ConfirmarConsulta" />
+
+    <!-- flows from medico start -->
+    <bpmn:sequenceFlow id="flow_medico_to_choice" sourceRef="Start_Medico" targetRef="Gateway_MedicoChoice" />
+
+    <bpmn:exclusiveGateway id="Gateway_MedicoChoice" name="Ação do médico?">
+      <bpmn:incoming>flow_medico_to_choice</bpmn:incoming>
+      <bpmn:outgoing>flow_medico_to_cancelar</bpmn:outgoing>
+      <bpmn:outgoing>flow_medico_to_gerarReceita</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:sequenceFlow id="flow_medico_to_cancelar" sourceRef="Gateway_MedicoChoice" targetRef="Task_CancelarConsulta_Medico" />
+    <bpmn:sequenceFlow id="flow_medico_to_gerarReceita" sourceRef="Gateway_MedicoChoice" targetRef="Task_GerarReceita" />
+
+    <!-- flows connecting receita to imprimir -->
+    <bpmn:sequenceFlow id="flow_gerarReceita_to_imprimir" sourceRef="Task_GerarReceita" targetRef="Service_ImprimirReceita" />
+
+  </bpmn:process>
+
+  <!-- Lanes (Pool interior: single pool with lanes) -->
+  <bpmn:collaboration id="Collab_ClinicaVidaPlus" name="Clínica Vida+ - Colaboração">
+    <!-- single participant referencing the process -->
+    <bpmn:participant id="Participant_Clinica" name="Clínica Vida+" processRef="Process_GestaoConsultas" />
+  </bpmn:collaboration>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_GestaoConsultas">
+    <bpmndi:BPMNPlane id="BPMNPlane_Process_GestaoConsultas" bpmnElement="Process_GestaoConsultas">
+      <!-- positions are not precise; importar no bpmn.io e ajustar layout visual conforme desejar -->
+      <bpmndi:BPMNShape id="shape_Start_Secretaria" bpmnElement="Start_Secretaria">
+        <dc:Bounds x="100" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_DecidirSolicitacao" bpmnElement="Task_DecidirSolicitacao">
+        <dc:Bounds x="160" y="88" width="180" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Gateway_TipoAcao" bpmnElement="Gateway_TipoAcao">
+        <dc:Bounds x="360" y="95" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_CadastrarPaciente" bpmnElement="Task_CadastrarPaciente">
+        <dc:Bounds x="440" y="40" width="140" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_VerificarCadastro_Agendar" bpmnElement="Task_VerificarCadastro_Agendar">
+        <dc:Bounds x="440" y="120" width="180" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Gateway_Cadastrado_Agendar" bpmnElement="Gateway_Cadastrado_Agendar">
+        <dc:Bounds x="640" y="135" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_AgendarConsulta" bpmnElement="Task_AgendarConsulta">
+        <dc:Bounds x="720" y="120" width="160" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_End_Case_Secretaria" bpmnElement="End_Case_Secretaria">
+        <dc:Bounds x="920" y="120" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Start_Medico" bpmnElement="Start_Medico">
+        <dc:Bounds x="100" y="280" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Gateway_MedicoChoice" bpmnElement="Gateway_MedicoChoice">
+        <dc:Bounds x="160" y="275" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_CancelarConsulta_Medico" bpmnElement="Task_CancelarConsulta_Medico">
+        <dc:Bounds x="240" y="240" width="160" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Task_GerarReceita" bpmnElement="Task_GerarReceita">
+        <dc:Bounds x="240" y="320" width="160" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_Service_ImprimirReceita" bpmnElement="Service_ImprimirReceita">
+        <dc:Bounds x="420" y="320" width="160" height="60"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="shape_End_Case_Medico" bpmnElement="End_Case_Medico">
+        <dc:Bounds x="620" y="320" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <!-- sequenceFlow edges (only a few for layout) -->
+      <bpmndi:BPMNEdge id="edge_flow_start_to_choice" bpmnElement="flow_start_to_choice">
+        <di:waypoint x="136" y="118" />
+        <di:waypoint x="160" y="118" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="edge_flow_choice_to_gatewayTipo" bpmnElement="flow_choice_to_gatewayTipo">
+        <di:waypoint x="340" y="118" />
+        <di:waypoint x="360" y="118" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="edge_flow_gateway_to_cadastrar" bpmnElement="flow_gateway_to_cadastrar">
+        <di:waypoint x="410" y="120" />
+        <di:waypoint x="440" y="70" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="edge_flow_gateway_to_verificaCadastro_agendar" bpmnElement="flow_gateway_to_verificaCadastro_agendar">
+        <di:waypoint x="410" y="120" />
+        <di:waypoint x="440" y="150" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="edge_flow_cadastrado_true_to_agendar" bpmnElement="flow_cadastrado_true_to_agendar">
+        <di:waypoint x="690" y="160" />
+        <di:waypoint x="720" y="150" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="edge_flow_agendar_to_end" bpmnElement="flow_agendar_to_end">
+        <di:waypoint x="880" y="150" />
+        <di:waypoint x="920" y="138" />
+      </bpmndi:BPMNEdge>
+
+      <!-- more edges can be auto-arranged when opened in modeler -->
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+
+</bpmn:definitions>

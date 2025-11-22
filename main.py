@@ -1,6 +1,5 @@
 from controller.clinica_controller import ClinicaController
 
-
 def main():
     try:
         controller = ClinicaController()
